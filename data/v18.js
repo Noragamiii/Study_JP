@@ -238,13 +238,18 @@ const CLS={knight:{hp:1.25,atk:.95,def:8,crit:0},warrior:{hp:1.05,atk:1.2,def:3,
 const WT={atk:[0,8,18,32,52,80,115,160],hp:[0,30,70,120,190,280,390,520],def:[0,4,10,18,28,40,55,75],price:[0,120,350,800,1600,3000,5500,9000],req:[1,1,5,10,16,22,30,40]};
 const WNAME={knight:"Kiếm",warrior:"Rìu",archer:"Cung",mage:"Trượng"}, ANAME={knight:"Giáp",warrior:"Giáp",archer:"Áo",mage:"Áo choàng"};
 const CHARM={
-  hour:{n:"Đồng hồ cát",jp:"砂時計",price:400,d:"+3 giây mỗi câu"},
-  ring:{n:"Nhẫn chí mạng",jp:"会心の指輪",price:700,d:"+12% tỉ lệ chí mạng"},
-  neko:{n:"Mèo thần tài",jp:"招き猫",price:900,d:"+30% xu thưởng sau trận"},
-  life:{n:"Ngọc hồi sinh",jp:"命の玉",price:1200,d:"Mỗi câu đúng hồi 3% máu"},
-  phoenix:{n:"Lông phượng hoàng",jp:"鳳凰の羽",price:2500,d:"Gục lần đầu trong trận thì hồi sinh 50% máu"},
-  eye:{n:"Mắt rồng",jp:"龍の目",price:4000,d:"Vào trận với +3 ⚡; sai 1 câu không mất combo (1 lần/trận)"}
+  hour:{n:"Đồng hồ cát",jp:"砂時計",price:400,r:0,d:"+3 giây mỗi câu"},
+  ward:{n:"Bùa hộ thân",jp:"お守り",price:500,r:0,em:"🧿",d:"Câu sai đầu tiên mỗi trận: quái không đánh được"},
+  thunder:{n:"Bút sấm",jp:"雷の筆",price:600,r:1,em:"🖌️",d:"Combo chạm 3, 6, 9…: giáng thêm một tia sét bằng 60% sức đánh"},
+  ring:{n:"Nhẫn chí mạng",jp:"会心の指輪",price:700,r:1,d:"+12% tỉ lệ chí mạng"},
+  neko:{n:"Mèo thần tài",jp:"招き猫",price:900,r:1,d:"+30% xu thưởng sau trận"},
+  life:{n:"Ngọc hồi sinh",jp:"命の玉",price:1200,r:2,d:"Mỗi câu đúng hồi 3% máu"},
+  quick:{n:"Ấn học giả",jp:"学者の印",price:1500,r:2,em:"📜",d:"Trả lời nhanh (trong 40% thời gian): thêm 1 ⚡"},
+  phoenix:{n:"Lông phượng hoàng",jp:"鳳凰の羽",price:2500,r:3,d:"Gục lần đầu trong trận thì hồi sinh 50% máu"},
+  oni:{n:"Mặt nạ Oni",jp:"鬼の面",price:3000,r:3,em:"👹",d:"Khi máu dưới 35%: sát thương ×1.5"},
+  eye:{n:"Mắt rồng",jp:"龍の目",price:4000,r:3,d:"Vào trận với +3 ⚡; sai 1 câu không mất combo (1 lần/trận)"}
 };
+const RAR=["Thường","Hiếm","Quý","Huyền thoại"];
 const SKILL={
   smash:{n:"Đòn mạnh",jp:"強撃",e:2,price:0,d:"Sát thương ×2.5",ic:"sword"},
   heal:{n:"Hồi phục",jp:"回復",e:2,price:0,d:"Hồi 30% máu",ic:"heart"},
@@ -284,7 +289,8 @@ function stageCfg(r,s){ const R=REG[r]; const L0=R.L[0], L1=R.L[1];
   const L=Math.round(L0+(L1-L0)*s/5); const n=s<2?2:3; const waves=[];
   for(let i=0;i<n;i++) waves.push({sp:R.mons[(s+i)%3],L:L+(i===n-1&&s>=3?1:0),kind:(s===4&&i===n-1)?"elite":"n"});
   return {waves} }
-function monStats(w){ const k=w.kind==="boss"?4.2:w.kind==="elite"?1.7:1; return {max:Math.round((26+10*w.L)*k),atk:Math.round((6+3*w.L)*(w.kind==="boss"?1.2:w.kind==="elite"?1.1:1))} }
+/* v19: sức quái tăng theo 0.4 × cấp hiển thị (trước là 1.0) để khớp tốc độ lên cấp của nhân vật; boss máu dày hơn nhưng đánh nhẹ hơn */
+function monStats(w){ const Le=1+(w.L-1)*.4; const k=w.kind==="boss"?4.6:w.kind==="elite"?1.7:1; return {max:Math.round((26+10*Le)*k),atk:Math.round((6+3*Le)*(w.kind==="boss"?1.15:w.kind==="elite"?1.1:1))} }
 V.monStats=monStats;
 
 /* ---------- chọn nhân vật ---------- */
@@ -295,12 +301,26 @@ ACT.cls=b=>{ const g=M(); const first=!g.cls; g.cls=b.dataset.k; if(!g.el||first
 
 /* ---------- màn Game 1 với các tab ---------- */
 const TABS=[["map","Bản đồ"],["tower","Tháp"],["arena","Đấu trường"],["shop","Cửa hàng"],["team","Đồng đội"],["hero","Nhân vật"]];
-SCREENS.g1=function(m,tab){ if(tab) UI.tab=tab; const g=M(); if(!g.cls) return show("pickcls"); title(`<span class="jp">言葉の冒険</span> Phiêu lưu`);
+/* v19: các tab mở dần theo tiến độ, mỗi lần mở kèm một dòng giải thích */
+const TABREQ={shop:["0-0","Thắng chặng 1-1 để mở Cửa hàng","Cửa hàng","Xu kiếm được khi học trong sổ đổi được vũ khí, giáp, kỹ năng và bùa. Nên mua vũ khí bậc 1 trước: đánh mạnh hơn rõ rệt."],
+  team:["0-1","Thắng chặng 1-2 để mở Đồng đội","Đồng đội","Thắng trận thì thu phục được một quái vừa hạ. Đồng đội đánh thêm một đòn sau mỗi câu bạn trả lời đúng."],
+  hero:["0-2","Thắng chặng 1-3 để mở Nhân vật","Nhân vật và hệ","Đổi nhân vật và hệ ở đây. Đánh bằng hệ khắc chế quái thì gây ×1.5. Mỗi lần hạ boss mở thêm một hệ."],
+  tower:["0-5","Hạ boss vùng 1 để mở Tháp","Tháp vô tận","Leo liên tục, mỗi tầng chỉ hồi 15% máu. Rút lui lúc nào cũng giữ được phần thưởng."],
+  arena:["1-5","Hạ boss vùng 2 để mở Đấu trường","Đấu trường","Đấu tay đôi với một đối thủ: ai trả lời đúng trước thì được đánh."]};
+function tabOpen(k){ const q=TABREQ[k]; return !q||(M().st[q[0]]>0) }
+function introTabs(){ const g=M(); if(!g.seen){ g.seen={}; if(Object.keys(g.st||{}).length){ g.seen.intro=1; Object.keys(TABREQ).forEach(k=>{ if(tabOpen(k)) g.seen[k]=1 }); dirty(); return } }
+  if(!g.seen.intro){ g.seen.intro=1; dirty(); return sheet(`<div class="v18-sh-top"><div><div class="eyebrow">Cách chơi</div><h3>Ba điều cần biết</h3></div><button type="button" class="v18-x" data-v18x>✕</button></div>
+    <p class="small"><b>1.</b> Mỗi câu trả lời đúng là một nhát chém. Sai hoặc hết giờ thì quái đánh lại.</p><p class="small"><b>2.</b> Câu đúng nạp ⚡. Dùng ⚡ để tung kỹ năng hoặc hồi máu ở hàng nút bên dưới.</p><p class="small"><b>3.</b> Đi theo số chặng trên bản đồ: 1 → 5 rồi tới boss. Cửa hàng, đồng đội, tháp… sẽ mở dần khi bạn thắng các chặng đầu.</p>
+    <button type="button" class="v18-go" data-v18x>Vào bản đồ</button>`) }
+  const k=Object.keys(TABREQ).find(k=>tabOpen(k)&&!g.seen[k]); if(k){ g.seen[k]=1; dirty(); const q=TABREQ[k]; sheet(`<div class="v18-sh-top"><div><div class="eyebrow">Mở khoá mới</div><h3>${q[2]}</h3></div><button type="button" class="v18-x" data-v18x>✕</button></div><p class="small">${q[3]}</p><button type="button" class="v18-go" data-v18="tab" data-k="${k}" data-v18x>Xem ${q[2]}</button>`) } }
+SCREENS.g1=function(m,tab){ if(tab) UI.tab=tab; const g=M(); if(!g.cls) return show("pickcls"); if(!tabOpen(UI.tab)) UI.tab="map"; title(`<span class="jp">言葉の冒険</span> Phiêu lưu`);
   const s=stats();
   m.innerHTML=`<div class="v18-g1"><div class="v18-bar"><div class="v18-me">${heroSVG()}<div><b>${esc((A.HERO[g.cls]||{}).n||"")} · Lv ${g.lv}</b><div class="v18-xp"><i style="width:${Math.round(100*g.xp/xpNeed(g.lv))}%"></i></div><small>❤ ${s.max} · ⚔ ${s.atk} · 🛡 ${s.def} · ${A.elBadge(s.el,16)} · ⚡ dự trữ ${g.en||0}</small></div></div></div>
-  <div class="v18-tabs" role="tablist">${TABS.map(([k,l])=>`<button type="button" role="tab" aria-selected="${UI.tab===k}" data-v18="tab" data-k="${k}">${l}</button>`).join("")}</div><div id="v18tab"></div></div>`;
-  const t=$("#v18tab",m); ({map:tabMap,tower:tabTower,arena:tabArena,shop:tabShop,team:tabTeam,hero:tabHero})[UI.tab](t) };
-ACT.tab=b=>{ UI.tab=b.dataset.k; show("g1") };
+  <div class="v18-tabs" role="tablist">${TABS.map(([k,l])=>`<button type="button" role="tab" aria-selected="${UI.tab===k}" data-v18="tab" data-k="${k}" class="${tabOpen(k)?"":"lock"}">${tabOpen(k)?l:"🔒 "+l}</button>`).join("")}</div><div id="v18tab"></div></div>`;
+  const t=$("#v18tab",m); ({map:tabMap,tower:tabTower,arena:tabArena,shop:tabShop,team:tabTeam,hero:tabHero})[UI.tab](t); try{ introTabs() }catch(e){ console.error("[v18]",e) } };
+ACT.tab=b=>{ const k=b.dataset.k; if(!tabOpen(k)) return toast(TABREQ[k][1]); UI.tab=k; show("g1") };
+ACT.flip=()=>{ const B=BT; if(B&&B.live&&!B.lock&&B.q&&B.q.kind==="recall"){ B.flip=true; drawCard() } };
+ACT.recall=b=>answer(b.dataset.k==="1"?"ok":"no");
 
 /* ---------- BẢN ĐỒ ---------- */
 const NODE_X=[70,170,290,330,220,120];
@@ -326,8 +346,9 @@ function stageSheet(r,s){ const R=REG[r], cfg=stageCfg(r,s), g=M(), st=g.st[r+"-
     <p class="small">Dạng câu: <b>${R.d}</b> · ${M().opt.timer?`${R.t} giây mỗi câu`:"không tính giờ"}.</p>
     <p class="small">Hệ của bạn: ${A.elBadge(s0.el,18)} · ${good.length?`Nên dùng: ${good.map(e=>A.elBadge(e,18)).join(" ")} (gây ×1.5)`:""} <button type="button" class="v18-link" data-v18="tab" data-k="hero" data-v18x>đổi hệ</button></p>
     <p class="small">${st?`Đã đạt ${"★".repeat(st)}${"☆".repeat(3-st)}. `:""}★ thắng · ★★ đúng ≥80% · ★★★ đúng ≥90% và còn ≥50% máu.${cfg.boss&&!st?" Lần đầu hạ boss: mở vùng mới + mở khoá một hệ mới + thưởng lớn.":""}</p>
-    <button type="button" class="v18-go" data-v18="fight" data-r="${r}" data-s="${s}" data-v18x>⚔ Vào trận</button>`) }
-ACT.fight=b=>{ const r=+b.dataset.r, s=+b.dataset.s; startCamp(r,s) };
+    <button type="button" class="v18-go" data-v18="fight" data-r="${r}" data-s="${s}" data-v18x>⚔ Vào trận</button>
+    ${st?`<button type="button" class="v18-go dark" data-v18="fight" data-r="${r}" data-s="${s}" data-dark="1" data-v18x>🌑 Tắt đuốc: tự nhớ mọi câu · xu và kinh nghiệm ×1.5</button><p class="small muted" style="margin:6px 0 0">Tắt đuốc thì không có 4 phương án: bạn tự nhớ đáp án, lật thẻ rồi tự chấm. Khó hơn, nhưng là cách nhớ lâu nhất.</p>`:`<p class="small muted" style="margin:6px 0 0">Thắng chặng này một lần sẽ mở chế độ 🌑 Tắt đuốc (tự nhớ, thưởng ×1.5).</p>`}`) }
+ACT.fight=b=>{ const r=+b.dataset.r, s=+b.dataset.s; startCamp(r,s,b.dataset.dark==="1") };
 
 /* ================= TRẬN ĐẤU (dùng cho bản đồ, tháp, đấu trường) ================= */
 let BT=null;
@@ -336,8 +357,8 @@ function stopBattle(lost){ if(!BT) return; clearTimeout(BT.tm); clearTimeout(BT.
 function newHero(){ const s=stats(); const g=M(); const en=Math.min(4,g.en||0); g.en=(g.en||0)-en; return Object.assign({hp:s.max},s,{en:en+(g.eq.c==="eye"?3:0)}) }
 function petNow(){ const g=M(); const p=g.tm[g.cp]; return p||null }
 function petAtk(p){ return Math.round((4+1.6*p.lv)*((PERS[p.pe]||PERS.brave).atk)) }
-function startCamp(r,s){ qReady().then(()=>{ const R=REG[r], cfg=stageCfg(r,s); const g=M();
-  BT={mode:"camp",r,s,back:"g1",bg:R.k,kinds:R.kinds,src:R.src,t:R.t,waves:cfg.waves,wi:0,boss:!!cfg.boss,hero:newHero(),combo:0,best:0,qn:0,ok:0,ng:0,wrong:[],keys:[],kills:[],buff:{},used:{},xp:0,gold:0,live:true,t0:Date.now(),pet:petNow(),petc:0,lv0:g.lv};
+function startCamp(r,s,dark){ qReady().then(()=>{ const R=REG[r], cfg=stageCfg(r,s); const g=M();
+  BT={mode:"camp",r,s,back:"g1",bg:R.k,kinds:R.kinds,src:R.src,t:R.t,waves:cfg.waves,wi:0,boss:!!cfg.boss,hero:newHero(),combo:0,best:0,qn:0,ok:0,ng:0,wrong:[],keys:[],kills:[],buff:{},used:{},xp:0,gold:0,live:true,t0:Date.now(),pet:petNow(),petc:0,lv0:g.lv,stress:0,dark:!!dark};
   spawn(); show("battle") }) }
 function startTower(){ qReady().then(()=>{ const g=M(); const kinds=[]; REG.forEach((R,r)=>{ if(regionOpen(r)) R.kinds.forEach(k=>kinds.push([k[0],k[1]])) });
   BT={mode:"tower",back:"g1",bg:"tower",kinds,src:"mix",t:14,floor:1,wi:0,waves:[],hero:newHero(),combo:0,best:0,qn:0,ok:0,ng:0,wrong:[],keys:[],kills:[],buff:{},used:{},xp:0,gold:0,live:true,t0:Date.now(),pet:petNow(),petc:0,lv0:g.lv};
@@ -369,7 +390,13 @@ SCREENS.battle=function(m){ if(!BT){ return show("g1") } const B=BT; const g=M()
   drawFoe(); hud(); items(); nextQ() };
 function drawFoe(){ const B=BT, f=$("#v18foe"); if(!f) return; if(B.mode==="arena"){ f.className="v18-f foe rival"; f.innerHTML=A.hero(B.rival.cls,{wt:B.rival.wt,at:B.rival.at,el:B.rival.el,dark:1}); return }
   const mo=B.mon; f.className="v18-f foe "+(mo.kind==="boss"?"boss":"")+" enter"; f.innerHTML=A.mon(mo.sp,{elite:mo.kind==="elite",tint:mo.tint}); setTimeout(()=>f.classList.remove("enter"),500) }
-function hud(){ const B=BT; if(!B) return; const h=B.hero; const set=(id,p,t)=>{ const a=$("#"+id), b=$("#"+id+"t"); if(a) a.style.width=clamp(p,0,100)+"%"; if(b) b.textContent=t };
+/* v19c: thanh Căng thẳng kiểu Darkest Dungeon — sai và hết giờ làm căng thẳng tăng, đúng thì giảm; chạm 100 thì Hoảng loạn (hoặc 25% Kiên định) */
+function stressAdd(n){ const B=BT; if(!B||B.mode==="arena") return; const was=B.stress||0; B.stress=clamp(was+n,0,100);
+  if(was<100&&B.stress>=100&&!B.resolve){ if(Math.random()<.25){ B.stress=40; B.buff.rage=Math.max(B.buff.rage||0,2); healHero(B.hero.max*.2,true); banner('<span class="jp">覚醒!</span> Kiên định: hồi 20% máu, 2 đòn tới ×2',"gold") } else { B.resolve="panic"; banner('<span class="jp">動揺…</span> Hoảng loạn: sát thương −30% tới khi căng thẳng xuống dưới 60') } }
+  if(B.resolve==="panic"&&B.stress<60){ B.resolve=null; toastFx("Đã bình tĩnh lại") } }
+function stressHud(){ const B=BT; if(!B||B.mode==="arena") return; const en=$("#v18en"); if(!en) return; let el=$("#v18stress"); if(!el){ el=document.createElement("div"); el.id="v18stress"; en.after(el) }
+  const v=Math.round(B.stress||0); el.className="v18-stress"+(B.resolve==="panic"?" panic":v>=70?" hi":""); el.innerHTML=`<span>${B.resolve==="panic"?"Hoảng loạn":"Căng thẳng"}</span><i><u style="width:${v}%"></u></i><b>${v}</b>` }
+function hud(){ const B=BT; if(!B) return; setTimeout(stressHud,0); const h=B.hero; const set=(id,p,t)=>{ const a=$("#"+id), b=$("#"+id+"t"); if(a) a.style.width=clamp(p,0,100)+"%"; if(b) b.textContent=t };
   set("v18hhp",100*h.hp/h.max,`${Math.max(0,Math.round(h.hp))}/${h.max}`);
   const en=$("#v18en"); if(en) en.innerHTML=Array.from({length:10},(_,i)=>`<i class="${i<h.en?"on":""}"></i>`).join("")+`<small>${h.en}⚡</small>`;
   const he=$("#v18hero"); if(he) he.classList.toggle("shielded",!!B.buff.shield); const hs=$("#v18hst"); if(hs) hs.innerHTML=[B.buff.shield?`<span>🛡×${B.buff.shield}</span>`:"",B.buff.rage?`<span>🔥${B.buff.rage}</span>`:"",B.buff.iron?`<span>🛡️${B.buff.iron}</span>`:"",B.buff.haste?`<span>💨${B.buff.haste}</span>`:"",B.buff.freeze?`<span>⏸${B.buff.freeze}</span>`:""].join("");
@@ -389,7 +416,8 @@ function qSrc(){ const B=BT; if(B.src!=="mix") return B.src; const opn=REG.map((
 function qTime(q){ const B=BT, g=M(); if(!g.opt.timer&&B.mode!=="arena") return 0; let t=B.mode==="tower"?Math.max(9,14-Math.floor(B.floor/10)):B.t; t+=(q.extra||0); if(g.eq.c==="hour") t+=3; if(B.buff.haste) t+=6; return t }
 function nextQ(){ const B=BT; if(!B||!B.live) return; B.lock=false; B.pick=null; B.qn++; B.ord=[]; B.waiting=false;
   let q=null; for(let i=0;i<6&&!q;i++) q=makeQAny(qKinds(),qSrc()); B.q=q; if(!q){ $("#v18card").innerHTML=`<div class="v18-err">Chưa nạp được dữ liệu câu hỏi. Kiểm tra data/kx-data.js.</div>`; return }
-  q.t=qTime(q); q.start=Date.now(); B.fifty=null;
+  B.flip=false; if(B.mode==="camp"&&(B.dark||(B.mon&&B.mon.kind==="boss"&&B.mon.hp<=B.mon.max*.3))&&q.kind!=="order"&&!q.auto&&q.opts&&q.opts[q.ans]!=null){ q.rk=q.kind; q.kind="recall"; q.label=B.dark?"Đuốc tắt · tự nhớ":"Đòn kết liễu · tự nhớ" }
+  q.t=q.kind==="recall"?0:qTime(q); q.start=Date.now(); B.fifty=null;
   drawCard(); hud();
   if(q.auto) setTimeout(()=>sayJP(q.say),250);
   if(q.t&&!B.buff.freeze) startTimer(q.t); else { const tb=$("#v18tbar"); if(tb) tb.classList.add("off") }
@@ -397,6 +425,7 @@ function nextQ(){ const B=BT; if(!B||!B.live) return; B.lock=false; B.pick=null;
 function drawCard(){ const B=BT, q=B.q, c=$("#v18card"); if(!c) return;
   let body;
   if(q.kind==="order"){ B.ord=B.ord||[]; body=`<div class="v18-ordline" id="v18ordline">${B.ord.map((i,k)=>`<button type="button" class="v18-chunk on" data-v18="ordundo" data-k="${k}">${q.chunks[i]}</button>`).join("")||'<span class="muted small">Bấm các cụm theo đúng thứ tự</span>'}</div><div class="v18-ordpool">${q.order.filter(i=>!B.ord.includes(i)).map((i,k)=>`<button type="button" class="v18-chunk" data-v18="ord" data-i="${i}"><span class="bub">${k+1}</span>${q.chunks[i]}</button>`).join("")}</div>` }
+  else if(q.kind==="recall") body=B.flip?`<div class="v18-recall"><div class="v18-rans">${q.opts[q.ans]}</div><p class="small muted">Bạn đã nhớ ra đúng đáp án này chưa? Chấm thật lòng.</p><div class="v18-opts"><button type="button" class="v18-opt" data-v18="recall" data-k="0"><span class="tx">Chưa nhớ</span></button><button type="button" class="v18-opt ok" data-v18="recall" data-k="1"><span class="tx">Nhớ đúng</span></button></div></div>`:`<div class="v18-recall"><p class="small muted">${B.dark?"Đuốc tắt: không có phương án.":"Boss sắp gục. Lần này không có phương án:"} Tự nhớ đáp án trong đầu rồi mới lật.</p><button type="button" class="v18-go" data-v18="flip">Lật đáp án</button></div>`;
   else body=`<div class="v18-opts">${q.opts.map((o,k)=>`<button type="button" class="v18-opt" data-v18="ans" data-k="${k}" ${B.fifty&&B.fifty.includes(k)?"disabled":""}><span class="bub">${k+1}</span><span class="tx">${o}</span></button>`).join("")}</div>`;
   c.innerHTML=`<div class="v18-cardhd"><span>${esc(q.label)}</span><span>Câu ${B.qn}</span></div><div class="v18-prompt">${q.prompt}</div>${body}<div class="v18-tbar" id="v18tbar"><i></i></div><div class="v18-fb" id="v18fb"></div>` }
 function startTimer(sec){ const B=BT; const bar=$("#v18tbar i"); if(bar){ bar.style.transition="none"; bar.style.width="100%"; void bar.offsetWidth; bar.style.transition=`width ${sec}s linear`; bar.style.width="0%" }
@@ -408,20 +437,23 @@ ACT.ordundo=b=>{ const B=BT; if(!B||B.lock) return; B.ord.splice(+b.dataset.k,1)
 function drawCardKeepTimer(){ const B=BT; const bar=$("#v18tbar i"); const w=bar?bar.style.width:""; const left=B.q.t?Math.max(0,B.q.t-(Date.now()-B.q.start)/1000):0; drawCard(); if(B.q.t&&!B.buff.freeze&&left>0){ const nb=$("#v18tbar i"); if(nb){ nb.style.transition="none"; nb.style.width=(100*left/B.q.t)+"%"; void nb.offsetWidth; nb.style.transition=`width ${left}s linear`; nb.style.width="0%" } } else { const tb=$("#v18tbar"); if(tb&&!B.q.t) tb.classList.add("off") } }
 
 /* ---------- trả lời ---------- */
-function answer(k){ const B=BT; if(!B||!B.live||B.lock) return; B.lock=true; stopTimer(); const q=B.q; const g=M();
-  const ok=q.kind==="order"?k==="ok":k===q.ans; const fast=ok&&q.t&&(Date.now()-q.start)/1000<=q.t*0.4;
-  if(q.kind!=="order") $$(".v18-opt").forEach((el,i)=>{ el.disabled=true; if(i===q.ans) el.classList.add("right"); else if(i===k) el.classList.add("wrong") });
+function answer(k){ const B=BT; if(!B||!B.live||B.lock) return; if(B.q&&B.q.kind==="recall"&&k!=="ok"&&k!=="no") return; B.lock=true; stopTimer(); const q=B.q; const g=M();
+  const ok=(q.kind==="order"||q.kind==="recall")?k==="ok":k===q.ans; const fast=ok&&q.t&&(Date.now()-q.start)/1000<=q.t*0.4;
+  if(q.kind==="recall") $$(".v18-opt").forEach(el=>{ el.disabled=true }); else if(q.kind!=="order") $$(".v18-opt").forEach((el,i)=>{ el.disabled=true; if(i===q.ans) el.classList.add("right"); else if(i===k) el.classList.add("wrong") });
   else { const line=$("#v18ordline"); if(line) line.classList.add(ok?"right":"wrong") }
-  gradeQ(q,ok); B.keys.push(q.key);
-  if(ok){ B.ok++; B.combo++; B.best=Math.max(B.best,B.combo); SFX.ok(); const h=B.hero; const add=1+(B.combo%5===0?1:0)+(g.cls==="mage"&&Math.random()<.5?1:0); h.en=Math.min(10,h.en+add);
+  gradeQ(q.kind==="recall"?Object.assign({},q,{kind:q.rk}):q,ok); B.keys.push(q.key);
+  if(ok){ stressAdd(fast?-9:-6); B.ok++; B.combo++; B.best=Math.max(B.best,B.combo); SFX.ok(); const h=B.hero; const add=1+(B.combo%5===0?1:0)+(g.cls==="mage"&&Math.random()<.5?1:0); h.en=Math.min(10,h.en+add);
+    if(g.eq.c==="quick"&&fast){ h.en=Math.min(10,h.en+1); toastFx("📜 Ấn học giả: +1 ⚡") }
+    if(g.eq.c==="thunder"&&B.combo%3===0&&B.mode!=="arena"&&B.mon&&B.mon.hp>0){ const td=Math.max(1,Math.round(h.atk*.6)); B.mon.hp-=td; toastFx("🖌️ Bút sấm!"); safe(()=>{ SFX.crit(); flashScene&&flashScene() }); dmgNum("foe","⚡"+td,"crit") }
     safe(()=>V13.onAnswer({ok:true,combo:B.combo,mood:fast?"proud":"happy"})); if(g.eq.c==="life") healHero(h.max*.03,true);
-    B.xp+=3+Math.floor(((B.mon&&B.mon.L)||5)/5); if(M().opt.voice&&q.say&&!q.auto) sayJP(q.say);
+    B.xp+=4+Math.floor(((B.mon&&B.mon.L)||5)/3); if(M().opt.voice&&q.say&&!q.auto) sayJP(q.say);
     fb(true,q,fast);
     if(B.mode==="arena") return arenaHit(true,fast);
-    heroAttack(1,{fast,after:()=>petAct(()=>afterHit())}) }
-  else { B.ng++; if(B.combo&&g.eq.c==="eye"&&!B.used.eye){ B.used.eye=1; toastFx("Mắt rồng giữ combo!") } else B.combo=0; SFX.bad(); if(q.key&&!B.wrong.find(x=>x.key===q.key)) B.wrong.push({key:q.key,info:q.info});
+    heroAttack(q.kind==="recall"&&!B.dark?1.6:1,{fast,after:()=>petAct(()=>afterHit())}) }
+  else { stressAdd(k===-1?25:18); B.ng++; if(B.combo&&g.eq.c==="eye"&&!B.used.eye){ B.used.eye=1; toastFx("Mắt rồng giữ combo!") } else B.combo=0; SFX.bad(); if(q.key&&!B.wrong.find(x=>x.key===q.key)) B.wrong.push({key:q.key,info:q.info});
     safe(()=>V13.onAnswer({ok:false,combo:0})); fb(false,q,false,k===-1);
     if(B.mode==="arena") return arenaHit(false);
+    if(g.eq.c==="ward"&&!B.used.ward){ B.used.ward=1; banner("🧿 Bùa hộ thân chặn đòn!"); safe(()=>shieldFx($("#v18hero"))); hud(); return waitNext() }
     if(B.mon.stun){ B.mon.stun=0; banner("Quái bị choáng, không đánh được!"); hud(); return waitNext() }
     monAttack(()=>{ if(!B.live) return; waitNext() }) } }
 function fb(ok,q,fast,timeout){ const el=$("#v18fb"); if(!el) return; el.className="v18-fb "+(ok?"ok":"ng");
@@ -460,13 +492,14 @@ function impact(el,col,o){ o=o||{}; const t=bx(el); if(!t) return; const dir=o.d
   if(o.arc!==false){ arc(x,y,col,rnd(-40,20),t.w*(o.big?1.55:1.2),dir<0); if(o.big) setTimeout(()=>arc(x,y,"#fff",rnd(110,160),t.w*1.3,dir<0),70) }
   sparks(x,y,col,o.big?18:11,o.big?95:62); ring(x,y,col,o.big?150:95); knock(el,dir,o.big); if(o.big){ shake(); zoomAt(x,y) } }
 /* đánh cận chiến: lấy đà → lao tới → vung vũ khí → bật về. Trả về thời gian (ms); onImpact chạy lúc trúng đòn */
-function strike(att,tgt,o,onImpact){ o=o||{}; const a=bx(att), t=bx(tgt); const D=o.dur||640;
+function strike(att,tgt,o,onImpact){ o=o||{}; const a=bx(att), t=bx(tgt); const D=Math.round((o.dur||640)*1.2);
   if(!a||!t){ setTimeout(()=>onImpact&&onImpact(),200); return 400 }
   const dir=t.cx>a.cx?1:-1; const dx=dir>0?(t.x+t.w*.22)-(a.x+a.w*.72):(t.x+t.w*.78)-(a.x+a.w*.28);
-  play(att,[{transform:"translate(0,0)"},{transform:`translate(${-dir*16}px,5px) scale(.94,1.06)`,offset:.16},{transform:`translate(${dx*.72}px,-16px) scale(1.05,.95)`,offset:.36},{transform:`translate(${dx}px,0) scale(1)`,offset:.48},{transform:`translate(${dx}px,0)`,offset:.6},{transform:`translate(${dx*.42}px,-18px)`,offset:.8},{transform:"translate(0,0)"}],{duration:D,easing:"ease-in-out"});
-  const w=att.querySelector(".v18-wpn"); if(w) play(w,[{transform:"rotate(0)"},{transform:"rotate(-85deg)",offset:.36},{transform:"rotate(100deg)",offset:.5},{transform:"rotate(70deg)",offset:.7},{transform:"rotate(0)"}],{duration:D,easing:"ease-in-out"});
-  else { const body=att.querySelector(".v18-body"); if(body){ body.style.transformBox="fill-box"; body.style.transformOrigin="50% 100%"; play(body,[{transform:"scale(1,1)"},{transform:"scale(1.16,.84)",offset:.2},{transform:"scale(.88,1.14) rotate("+(-dir*8)+"deg)",offset:.45},{transform:"scale(1.08,.92)",offset:.55},{transform:"scale(1,1)"}],{duration:D}) } }
-  setTimeout(()=>{ try{ onImpact&&onImpact() }catch(e){ console.error("[v18]",e) } },D*.5); return D }
+  /* v19: lấy đà 0–14%, lao tới 14–34%, áp sát và ra đòn 34–62%, lùi về 62–100% */
+  play(att,[{transform:"translate(0,0)"},{transform:`translate(${-dir*18}px,4px) scale(.93,1.07)`,offset:.14,easing:"cubic-bezier(.5,0,.9,.4)"},{transform:`translate(${dx}px,0) scale(1.05,.96)`,offset:.34},{transform:`translate(${dx+dir*7}px,0) scale(1.03,.98)`,offset:.42},{transform:`translate(${dx}px,0) scale(1)`,offset:.62,easing:"ease-out"},{transform:`translate(${dx*.4}px,-14px)`,offset:.84},{transform:"translate(0,0)"}],{duration:D,easing:"linear"});
+  const w=att.querySelector(".v18-wpn"); if(w) play(w,[{transform:"rotate(0)"},{transform:"rotate(-85deg)",offset:.3},{transform:"rotate(100deg)",offset:.42},{transform:"rotate(70deg)",offset:.62},{transform:"rotate(0)"}],{duration:D,easing:"linear"});
+  else { const body=att.querySelector(".v18-body"); if(body){ body.style.transformBox="fill-box"; body.style.transformOrigin="50% 100%"; play(body,[{transform:"scale(1,1)"},{transform:"scale(1.16,.84)",offset:.14},{transform:"scale(.88,1.14) rotate("+(-dir*8)+"deg)",offset:.36},{transform:"scale(1.1,.9)",offset:.46},{transform:"scale(1,1)",offset:.62},{transform:"scale(1,1)"}],{duration:D,easing:"linear"}) } }
+  setTimeout(()=>{ try{ onImpact&&onImpact() }catch(e){ console.error("[v18]",e) } },D*.39); return D }
 /* đòn bắn: cung / pháp trượng / phun lửa của quái */
 function shoot(att,tgt,o,onImpact){ o=o||{}; const a=bx(att), t=bx(tgt); if(!a||!t){ setTimeout(()=>onImpact&&onImpact(),250); return 450 }
   const dir=t.cx>a.cx?1:-1; const T=o.dur||300;
@@ -503,7 +536,7 @@ V.anim=ANIM;
 
 function heroAttack(mult,o){ const B=BT, h=B.hero, mo=B.mon, g=M(); o=o||{};
   const el=o.el||h.el; const em=A.mult(el,mo.el); let crit=Math.random()<h.crit+(o.fast&&g.cls==="archer"?.08:0);
-  let d=h.atk*mult*(1+.08*Math.min(B.combo,10))*(o.fast?h.fast:1)*(crit?1.8:1)*em*(B.buff.rage?2:1)*(B.buff.haste?.8:1)*rnd(.92,1.08); d=Math.max(1,Math.round(d));
+  let d=h.atk*mult*(1+.08*Math.min(B.combo,10))*(o.fast?h.fast:1)*(crit?1.8:1)*em*(B.buff.rage?2:1)*(B.buff.haste?.8:1)*(g.eq.c==="oni"&&h.hp<h.max*.35?1.5:1)*(B.resolve==="panic"?.7:1)*rnd(.92,1.08); d=Math.max(1,Math.round(d)); if(g.eq.c==="oni"&&h.hp<h.max*.35) toastFx("👹 Mặt nạ Oni ×1.5");
   const ranged=g.cls==="archer"||g.cls==="mage"; const col=A.EL[el].c; const H=$("#v18hero"), F=$("#v18foe"); const big=crit||mult>=2.5;
   const hit=(noFx)=>{ if(!BT||BT!==B) return; mo.hp-=d; if(!noFx) impact(F,col,{big,arc:!ranged||o.fx==="slam"}); else knock(F,1,big); crit?SFX.crit():SFX.hit();
     dmgNum("foe",`${crit?'<small class="jp">会心!</small>':""}${d}${em>1?'<small>Hiệu quả!</small>':em<1?'<small>Kém hiệu quả</small>':""}`,crit?"crit":em>1?"eff":"");
@@ -544,7 +577,11 @@ function monDie(){ const B=BT, mo=B.mon, g=M(); const foe=$("#v18foe"); if(foe){
   B.nx=setTimeout(()=>{ if(BT!==B||!B.live) return;
     if(B.mode==="tower"){ B.floor++; B.waves=[towerWave(B.floor)]; B.wi=0; spawn(); healHero(B.hero.max*.15); drawFoe(); hud(); return nextQ() }
     B.wi++; if(B.wi>=B.waves.length) return endBattle(true);
-    spawn(); healHero(B.hero.max*.1); drawFoe(); hud(); nextQ() },1200) }
+    spawn(); healHero(B.hero.max*.1); drawFoe(); hud(); if(B.mode==="camp"&&campfire()) return; nextQ() },1200) }
+function campfire(){ const B=BT; const list=B.wrong.filter(x=>!x.cf).slice(0,4); if(!list.length) return false; list.forEach(x=>{ x.cf=1 });
+  const d=sheet(`<div class="v18-sh-top"><div><div class="eyebrow jp">焚き火</div><h3>Lửa trại: xem lại câu vừa sai</h3></div></div><p class="small">Đọc to ${list.length} mục dưới đây một lần trước khi đánh tiếp. Xem xong: căng thẳng −30, hồi thêm 10% máu.</p><div class="v18-cf">${list.map(x=>`<div class="v18-cfi">${typeof x.info==="string"?x.info:(x.info&&x.info.w?wordInfo(x.info):esc(String(x.key||"")))}</div>`).join("")}</div><button type="button" class="v18-go" data-v18="cfdone" data-v18x>Đã xem lại, đánh tiếp</button>`);
+  d.addEventListener("click",e=>{ if(e.target===d) ACT.cfdone() }); return true }
+ACT.cfdone=()=>{ const B=BT; if(!B||!B.live||B.cfbusy) return; B.cfbusy=true; setTimeout(()=>{ B.cfbusy=false },600); stressAdd(-30); healHero(B.hero.max*.1); hud(); nextQ() };
 
 /* ---------- kỹ năng & vật phẩm ---------- */
 ACT.skill=b=>{ const B=BT; if(!B||!B.live||B.lock||B.waiting) return; const k=b.dataset.k, S0=SKILL[k], h=B.hero, g=M(); if(h.en<S0.e) return; const lvl=g.sk[k]||1, pw=1+.25*(lvl-1);
@@ -606,6 +643,7 @@ function endBattle(win){ const B=BT; if(!B||B.ended) return; B.ended=true; stopB
   if(B.mode==="tower"){ const fl=B.floor-1; if(!win) gold=Math.round(gold*.5); if(fl>g.tw.best){ g.tw.best=fl; msg.push(`Kỷ lục mới: tầng ${fl}!`) } g.tw.n=(g.tw.n||0)+1 }
   if(B.mode==="arena"){ const R=RANKS[B.rk]; const d=win?25:-15; const before=rankOf(g.ar.pts); g.ar.pts=Math.max(0,g.ar.pts+d); g.ar[win?"w":"l"]++; g.ar.best=Math.max(g.ar.best,g.ar.pts); const after=rankOf(g.ar.pts);
     if(win){ gold+=12+6*B.rk; if(g.ar.day!==TODAY){ g.ar.day=TODAY; gold*=2; msg.push("Trận thắng đầu tiên hôm nay: ×2 xu") } } msg.push(`Điểm hạng ${d>0?"+":""}${d} → ${g.ar.pts}`); if(after>before) msg.push(`Lên hạng <b style="color:${RANKS[after].c}">${RANKS[after].n}</b>!`); if(after<before) msg.push(`Xuống hạng ${RANKS[after].n}`) }
+  if(B.dark&&win){ gold*=1.5; B.xp=Math.round(B.xp*1.5); msg.push("🌑 Tắt đuốc: xu và kinh nghiệm ×1.5") }
   if(g.eq.c==="neko") gold*=1.3; gold=Math.round(gold);
   const up=gainXP(B.xp); if(B.pet){ const p=g.tm.find(x=>x.id===B.pet.id); if(p){ p.xp=(p.xp||0)+B.xp; while(p.xp>=xpNeed(p.lv)&&p.lv<g.lv+3){ p.xp-=xpNeed(p.lv); p.lv++ } } }
   const got=gold>0?earnX(gold,"game"):0; dirty(); win?SFX.win():SFX.lose(); if(up) setTimeout(SFX.lvl,600);
@@ -657,7 +695,7 @@ function tabShop(t){ const g=M(), cls=g.cls||"knight"; const seg=[["gear","Trang
   else if(UI.shop==="skill"){ body=`<p class="small">Câu đúng cho 1 ⚡ (combo 5, 10… thêm 1 ⚡). Mang tối đa <b>4 kỹ năng</b> vào trận. Nâng cấp kỹ năng tới Lv 3: mỗi cấp mạnh thêm 25%.</p><div class="v18-shopl">${Object.entries(SKILL).map(([k,s])=>{ const lv=g.sk[k]||0, on=g.bar.includes(k), up=Math.max(150,Math.round((s.price||200)*.8*lv));
       return `<div class="v18-si ${on?"eq":""}"><div class="v18-sic">${A.ic[s.ic]||""}</div><div class="v18-sx"><b>${s.n} <span class="jp">${s.jp}</span>${lv?` · Lv ${lv}`:""}</b><small>${s.e} ⚡ · ${s.d}</small></div><div class="v18-sb">${lv?`<button type="button" class="v18-btn2" data-v18="skbar" data-k="${k}">${on?"Bỏ khỏi trận":"Mang vào trận"}</button>${lv<3?`<button type="button" class="v18-btn2" data-v18="skup" data-k="${k}">Lên Lv ${lv+1} · ${nf(up)}</button>`:""}`:`<button type="button" class="v18-btn2 buy" data-v18="skbuy" data-k="${k}">Mở · ${nf(s.price)} xu</button>`}</div></div>` }).join("")}</div>` }
   else if(UI.shop==="item"){ body=`<div class="v18-shopl">${Object.entries(ITEM).map(([k,s])=>`<div class="v18-si"><div class="v18-sic em">${s.em}</div><div class="v18-sx"><b>${s.n} <span class="jp">${s.jp}</span> · có ${g.inv[k]||0}</b><small>${s.d}</small></div><div class="v18-sb"><button type="button" class="v18-btn2 buy" data-v18="buyit" data-k="${k}">${nf(s.price)} xu</button>${k==="book"&&g.inv.book>0?`<button type="button" class="v18-btn2" data-v18="usebook">Đọc</button>`:""}</div></div>`).join("")}</div>` }
-  else { body=`<p class="small">Đeo 1 bùa. Bùa có tác dụng ở mọi chế độ.</p><div class="v18-shopl">${Object.entries(CHARM).map(([k,s])=>{ const own=g.own.c[k], eq=g.eq.c===k; return `<div class="v18-si ${eq?"eq":""}"><div class="v18-sic em">${{hour:"⏳",ring:"💍",neko:"🐱",life:"💚",phoenix:"🪶",eye:"🐉"}[k]}</div><div class="v18-sx"><b>${s.n} <span class="jp">${s.jp}</span></b><small>${s.d}</small></div><div class="v18-sb">${own?(eq?`<button type="button" class="v18-btn2" data-v18="charm" data-k="">Tháo</button>`:`<button type="button" class="v18-btn2" data-v18="charm" data-k="${k}">Đeo</button>`):`<button type="button" class="v18-btn2 buy" data-v18="buycharm" data-k="${k}">${nf(s.price)} xu</button>`}</div></div>` }).join("")}</div>` }
+  else { body=`<p class="small">Đeo 1 bùa. Bùa có tác dụng ở mọi chế độ.</p><div class="v18-shopl">${Object.entries(CHARM).map(([k,s])=>{ const own=g.own.c[k], eq=g.eq.c===k; return `<div class="v18-si r${s.r||0} ${eq?"eq":""}"><div class="v18-sic em">${s.em||{hour:"⏳",ring:"💍",neko:"🐱",life:"💚",phoenix:"🪶",eye:"🐉"}[k]}</div><div class="v18-sx"><b>${s.n} <span class="jp">${s.jp}</span> <i class="v18-rar">${RAR[s.r||0]}</i></b><small>${s.d}</small></div><div class="v18-sb">${own?(eq?`<button type="button" class="v18-btn2" data-v18="charm" data-k="">Tháo</button>`:`<button type="button" class="v18-btn2" data-v18="charm" data-k="${k}">Đeo</button>`):`<button type="button" class="v18-btn2 buy" data-v18="buycharm" data-k="${k}">${nf(s.price)} xu</button>`}</div></div>` }).join("")}</div>` }
   t.innerHTML=`<div class="v18-panel"><div class="v18-seg">${seg.map(([k,l])=>`<button type="button" aria-pressed="${UI.shop===k}" data-v18="shopseg" data-k="${k}">${l}</button>`).join("")}</div><p class="small muted">Xu dùng chung với cửa hàng của sổ (kiếm bằng mọi câu trả lời đúng). Bạn có <b>${nf(coins())}</b> xu.</p>${body}</div>` }
 ACT.shopseg=b=>{ UI.shop=b.dataset.k; show("g1","shop") };
 ACT.buygear=b=>{ const g=M(), s=b.dataset.s, i=+b.dataset.i; if(g.lv<WT.req[i]) return toast("Cần Lv "+WT.req[i]); if(!spend(WT.price[i])) return toast("Chưa đủ xu"); g.own[s][i]=0; g.eq[s]=i; dirty(); toast("Đã mua và trang bị!"); show("g1","shop") };

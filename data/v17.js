@@ -351,6 +351,7 @@ function readHTML(){
     <p class="small" style="margin:8px 0 0">${esc(G.after)}</p>
     <details class="m17-det"><summary>Xem 4 câu mẫu được tách theo cụm</summary>${G.ex.map(exView).join("")}</details>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn primary" data-m17="rdstart" data-mode="ord">🧱 Sắp xếp cụm (5 câu)</button><button type="button" class="btn primary" data-m17="rdstart" data-mode="par">🏷️ Điền trợ từ (8 câu)</button></div>
+    ${(()=>{ const pw=M().pw||{}; const w=Object.keys(pw).filter(x=>pw[x]>0).sort((x,y)=>pw[y]-pw[x]).slice(0,3); return w.length?`<p class="small" style="margin:8px 0 0">Trợ từ bạn đang hay sai: <b class="jp">${w.join("　")}</b>. Bài Điền trợ từ sẽ ra nhiều câu có các trợ từ này hơn.</p>`:"" })()}
     <p class="small muted" style="margin:8px 0 0">${D.SEN.length} câu luyện lấy từ câu ví dụ của từ N5–N3. Sắp xếp cụm cũng chính là dạng bài 並べ替え trong đề N3.</p></section>
     <section class="sheet"><div class="eyebrow">Hiểu theo cách người Nhật</div><p class="small muted" style="margin:6px 0 10px">Mười chỗ tiếng Nhật nghĩ khác tiếng Việt. Biết trước thì đỡ bị thói quen cũ kéo lại.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-m17="mind">10 công tắc tư duy</button><button type="button" class="btn" data-m17="ff">Bạn giả Hán Việt (${D.METHOD.ff.list.length} từ)</button><button type="button" class="btn ghost" data-m17="method">Một con đường</button></div></section>`;
@@ -372,9 +373,11 @@ function readHTML(){
 function rdStart(mode){
   const pool=shuffle(D.SEN); const items=[];
   if(mode==="ord"){ for(const sn of pool){ if(items.length>=5) break; if(sn.c.length<4) continue; let sh=shuffle(sn.c.map((x,i)=>i)); if(sh.every((x,i)=>x===i)) sh.reverse(); items.push({s:sn,sh}) } }
-  else { for(const sn of pool){ if(items.length>=8) break; const ks=sn.p.map((x,i)=>PDIS[x]?i:-1).filter(i=>i>=0); if(!ks.length) continue; const k=pick(ks); const pp=sn.p[k]; if(plain(sn.c[k]).replace(/[、，]$/,"").slice(-pp.length)!==pp) continue; items.push({s:sn,k,p:pp,opts:shuffle([pp].concat(PDIS[pp]))}) } }
+  else { const pw=M().pw||{}; const weak=Object.keys(pw).filter(x=>pw[x]>0&&PDIS[x]).sort((x,y)=>pw[y]-pw[x]).slice(0,2); let nw=0; /* tối đa 4/8 câu nhắm vào trợ từ hay sai */
+    const order=weak.length?pool.filter(sn=>sn.p.some(x=>weak.includes(x))).slice(0,4).concat(pool):pool; const used=new Set();
+    for(const sn of order){ if(items.length>=8) break; if(used.has(sn)) continue; used.add(sn); const ks=sn.p.map((x,i)=>PDIS[x]?i:-1).filter(i=>i>=0); if(!ks.length) continue; const wk=ks.filter(i=>weak.includes(sn.p[i])); const k=wk.length&&nw<4?(nw++,pick(wk)):pick(ks); const pp=sn.p[k]; if(plain(sn.c[k]).replace(/[、，]$/,"").slice(-pp.length)!==pp) continue; items.push({s:sn,k,p:pp,opts:shuffle([pp].concat(PDIS[pp]))}) } }
   if(!items.length) return toast("Chưa có câu luyện"); U.rd={mode,items,i:0,ans:[],done:false,right:false,ok:0,pick:null}; U.v="read"; if(view!=="vocab") view="vocab"; render(); window.scrollTo({top:0}) }
-function rdCheck(right){ const R=U.rd; R.done=true; R.right=right; if(right){ R.ok++; safe(()=>V13.earn(1)); safe(()=>V13.grow(1)) } safe(()=>right?V12.sfx.ok():V12.sfx.bad()); readTick(1); render() }
+function rdCheck(right){ const R=U.rd; R.done=true; R.right=right; if(R.mode==="par"){ const it=R.items[R.i], m=M(); m.pw=m.pw||{}; m.pw[it.p]=Math.max(0,(m.pw[it.p]||0)+(right?-1:2)) } if(right){ R.ok++; safe(()=>V13.earn(1)); safe(()=>V13.grow(1)) } safe(()=>right?V12.sfx.ok():V12.sfx.bad()); readTick(1); render() }
 function rdPut(k){ const R=U.rd; if(!R||R.done||R.ans.includes(k)) return; R.ans.push(k); const sn=R.items[R.i].s; if(R.ans.length===sn.c.length) return rdCheck(R.ans.every((x,i)=>x===i)); render() }
 function rdNext(){ const R=U.rd; if(!R||!R.done) return; R.i++; R.ans=[]; R.done=false; R.right=false; R.pick=null; render(); window.scrollTo({top:0}) }
 document.addEventListener("keydown",e=>{ if(view!=="vocab"||U.v!=="read"||!U.rd||document.getElementById("kxmodal")) return; const R=U.rd; if(R.i>=R.items.length) return;
