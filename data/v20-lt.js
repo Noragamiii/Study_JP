@@ -596,10 +596,18 @@ function hubCard(){ const l=LS(); const caught=A.LIST.filter(id=>l.dex[id]===2).
     <div class="v18-gtx"><div class="jp v18-gjp">言霊の森</div><h3>Rừng Linh thú (bắt & nuôi linh thú)</h3><p>34 linh thú tự thiết kế, tên mỗi con là một từ tiếng Nhật. Trả lời đúng để ra đòn, ném bùa để bắt, nuôi lên cấp cho tiến hoá, thắng người giữ đền. Có thêm chế độ Vượt Vũ Môn 50 đợt.</p>
     <div class="v18-gst">${l.st?`Sổ linh thú ${caught}/${A.LIST.length} · ${Object.keys(l.bd).length}/7 huy hiệu · kỷ lục đợt ${l.bw||0}`:"Chưa bắt đầu · chọn bạn đồng hành đầu tiên"}</div></div></button>` }
 V.act("ltopen",()=>V.show("lt"));
-function inject(){ const g=$("#v18main .v18-games"); if(g&&!$(".lt-gcard",g)){ g.insertAdjacentHTML("beforeend",hubCard()) } }
+function inject(){ const g=$("#v18main .v18-games"); if(g&&!$(".lt-gcard",g)){ g.insertAdjacentHTML("beforeend",hubCard()) }
+  const pr=$(".v18-promo:not(.lt-promo)"); if(pr&&!$(".lt-promo")) pr.insertAdjacentHTML("beforebegin",promoHTML()) }
 safe(()=>{ new MutationObserver(()=>safe(inject)).observe(document.body,{childList:true,subtree:true}) });
 document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-v18open]"); if(!b||b.dataset.v18open!=="lt") return; setTimeout(()=>safe(()=>V.show("lt")),0) });
+function promoHTML(){ const l=LS(); const caught=A.LIST.filter(id=>l.dex[id]===2).length; const lead=l.tm[0];
+  const trio=lead?[lead.sp,(l.tm[1]||{}).sp||"komainu",(l.tm[2]||{}).sp||"kasa"]:["futaba","hinoko","shizuku"];
+  return `<section class="sheet v18-promo lt-promo"><div class="v18-pra">${bgArea("satoyama",isNight())}<div class="lt-gmons">${trio.map((sp,i)=>A.draw(sp,{shiny:i===0&&lead&&!!lead.sh})).join("")}</div></div>
+  <div class="v18-prt"><div class="eyebrow">Mới · v20 · trò chơi thứ ba</div><h3 style="margin:2px 0 6px">🌸 Rừng Linh thú <span class="jp">言霊の森</span></h3>
+  <p class="small muted" style="margin:0 0 8px">Bắt và nuôi 34 linh thú, tên mỗi con là một từ tiếng Nhật. Mỗi đòn đánh, mỗi lần ném bùa là một câu hỏi; lên cấp thì tiến hoá. Có Hành trình 7 vùng, Vượt Vũ Môn 50 đợt và Làng linh thú.</p>
+  <div class="small lt-pstat">${l.st?`<span>Sổ linh thú <b>${caught}/${A.LIST.length}</b></span><span>Huy hiệu <b>${Object.keys(l.bd).length}/7</b></span><span>Kỷ lục Vượt Vũ Môn <b>đợt ${l.bw||0}</b></span>`:`<span>Chưa bắt đầu: vào để chọn bạn đồng hành đầu tiên.</span>`}</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-v18open="lt">🌸 Vào Rừng Linh thú</button></div></div></section>` }
 const _render=window.render;
-if(typeof _render==="function") window.render=function(){ const r=_render.apply(this,arguments); safe(()=>{ if(typeof view!=="undefined"&&view==="today"){ const t=$("#main .v18-today"); if(t&&!$("[data-v18open='lt']",t)){ const l=LS(); t.insertAdjacentHTML("beforeend",`<button type="button" data-v18open="lt"><span>🌸</span><b>Rừng Linh thú</b><small>${l.st?`sổ ${A.LIST.filter(id=>l.dex[id]===2).length}/${A.LIST.length}`:"bắt & nuôi linh thú"}</small></button>`) } } }); return r };
+if(typeof _render==="function") window.render=function(){ const r=_render.apply(this,arguments); safe(()=>{ const pr=$("#main .v18-promo:not(.lt-promo)"); if(pr&&!$("#main .lt-promo")) pr.insertAdjacentHTML("beforebegin",promoHTML()) }); safe(()=>{ if(typeof view!=="undefined"&&view==="today"){ const t=$("#main .v18-today"); if(t&&!$("[data-v18open='lt']",t)){ const l=LS(); t.insertAdjacentHTML("beforeend",`<button type="button" data-v18open="lt"><span>🌸</span><b>Rừng Linh thú</b><small>${l.st?`sổ ${A.LIST.filter(id=>l.dex[id]===2).length}/${A.LIST.length}`:"bắt & nuôi linh thú"}</small></button>`) } } }); return r };
 window.LTGAME={LS,MV,AREA,newMon,stat,gainXP,evolve,begin,cost,bt:()=>B};
 })();

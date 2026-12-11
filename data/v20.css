@@ -297,3 +297,23 @@
 .v20-diff button small{font-weight:700;opacity:.8}
 .v20-diff>small{flex-basis:100%;font-size:12px}
 .v18-sheet .v20-diff{background:rgba(0,0,0,.18);margin:8px 0}
+/* v20b: dùng màu của giao diện sổ để đọc rõ cả nền sáng lẫn nền tối */
+.m20-pic{background:linear-gradient(135deg,color-mix(in srgb,var(--warn) 14%,var(--sheet)),color-mix(in srgb,var(--accent) 10%,var(--sheet)));border-color:var(--line);color:var(--ink)}
+.m20-tile{background:var(--paper);box-shadow:inset 0 0 0 2px var(--line)}
+.m20-kc{background:var(--sheet);border-color:var(--line);color:var(--ink)}.m20-kc small{color:var(--muted)}.m20-kj em{color:var(--muted)}
+.m20-sbtn{background:var(--sheet);border-color:var(--line);color:var(--ink)}.m20-sbtn small{color:var(--muted)}
+.m20-tabs button,.m20-chips button{background:var(--sheet);border-color:var(--line);color:var(--ink)}
+.m20-tabs button[aria-pressed=true],.m20-chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.m20-r{color:var(--ink);border-bottom-color:var(--line)}.m20-r:hover{background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.m20-r .m20-e.res,.m20-r .m20-img{background:color-mix(in srgb,var(--warn) 14%,var(--paper))}
+.m20-rw small,.m20-rv,.m20-lv{color:var(--muted)}.m20-hv{color:var(--warn)!important}.m20-rw em{color:var(--ok)}
+.m20-card{background:var(--sheet);border-color:var(--line);color:var(--ink)}.m20-card small{color:var(--muted)}.m20-back{color:var(--ink)}
+.m20-card.on{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,var(--sheet))}
+.m20-th{color:var(--ink)}
+.lt-promo .v18-pra{position:relative;overflow:hidden}.lt-promo .v18-pra>svg{position:absolute;inset:0;width:100%;height:100%}
+.lt-promo .lt-gmons{position:absolute;inset:auto 4% 2% 4%;display:flex;justify-content:center;align-items:flex-end;gap:2%}.lt-promo .lt-gmons svg{width:31%}
+.lt-promo .lt-pstat{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0 0 10px}
+.m20-amb{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.m20-amb span{position:absolute;top:-40px;animation:m20Fall linear infinite;opacity:.8;will-change:transform}
+.m20-amb span.once{animation-iteration-count:1;animation-fill-mode:forwards}
+.m20-fall{display:none}

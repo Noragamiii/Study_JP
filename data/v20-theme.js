@@ -121,16 +121,22 @@ function mascot(t,big){ const sp=t.sp; const art=safe(()=>LTART.draw(sp,{}),"");
   return `<div class="m20-mas${big?" big":""}" title="${H(t.n)}">${art}<svg class="m20-hat" viewBox="0 0 100 100" aria-hidden="true">${HAT[t.hat]||""}</svg><span class="m20-prop">${p}</span></div>` }
 
 /* ================= áp dụng màu và hiệu ứng ================= */
-function applyCSS(t){ let el=$("#m20-thcss"); if(!el){ el=document.createElement("style"); el.id="m20-thcss"; document.head.appendChild(el) }
+function applyCSS(t){ safe(()=>ambient(t)); let el=$("#m20-thcss"); if(!el){ el=document.createElement("style"); el.id="m20-thcss"; document.head.appendChild(el) }
   if(!t){ el.textContent=""; document.documentElement.removeAttribute("data-m20th"); return }
   const [c1,c2,c3]=t.col; document.documentElement.setAttribute("data-m20th",t.k);
   el.textContent=`:root{--accent:${c1};--accent-soft:${c2};--th1:${c1};--th2:${c2}}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--accent:${c3};--accent-soft:color-mix(in srgb,${c3} 18%,#171D27);--th1:${c3};--th2:color-mix(in srgb,${c3} 18%,#171D27)}}
 :root[data-theme="dark"]{--accent:${c3};--accent-soft:color-mix(in srgb,${c3} 18%,#171D27);--th1:${c3};--th2:color-mix(in srgb,${c3} 18%,#171D27)}
 header{box-shadow:inset 0 -3px 0 var(--th1)}` }
-function rain(t,n){ if(!t||!opt().fx) return; if(safe(()=>matchMedia("(prefers-reduced-motion: reduce)").matches,false)) return; const box=document.createElement("div"); box.className="m20-fall"; box.setAttribute("aria-hidden","true"); n=n||18;
-  for(let i=0;i<n;i++){ const s=document.createElement("span"); s.textContent=t.fall[i%t.fall.length]; s.style.left=(Math.random()*100)+"%"; s.style.fontSize=(14+Math.random()*16)+"px"; s.style.animationDuration=(5+Math.random()*5)+"s"; s.style.animationDelay=(Math.random()*3)+"s"; s.style.setProperty("--dx",(Math.random()*80-40)+"px"); box.appendChild(s) }
-  document.body.appendChild(box); setTimeout(()=>box.remove(),13000) }
+/* hiệu ứng rơi nằm ở lớp NỀN, sau các thẻ: chỉ thấy ở lề và khe giữa các thẻ, không bao giờ đè lên chữ */
+const RED=()=>safe(()=>matchMedia("(prefers-reduced-motion: reduce)").matches,false);
+function layer(){ let L=document.getElementById("m20amb"); if(!L){ L=document.createElement("div"); L.id="m20amb"; L.className="m20-amb"; L.setAttribute("aria-hidden","true"); document.body.prepend(L) } return L }
+function flake(L,t,i,o){ const s=document.createElement("span"); s.textContent=t.fall[i%t.fall.length]; const slow=RED();
+  const dur=(slow?16:9)+Math.random()*(slow?10:7); s.style.left=(Math.random()*100)+"%"; s.style.fontSize=(13+Math.random()*15)+"px"; s.style.animationDuration=dur+"s";
+  s.style.animationDelay=(o&&o.burst?Math.random()*1.5:-Math.random()*dur)+"s"; s.style.setProperty("--dx",(Math.random()*80-40)+"px"); if(o&&o.burst){ s.className="once"; setTimeout(()=>s.remove(),(dur+2)*1000) } L.appendChild(s) }
+function ambient(t){ const old=document.getElementById("m20amb"); if(!t||!opt().fx){ if(old) old.remove(); return }
+  if(old&&old.dataset.k===t.k) return; const L=layer(); L.innerHTML=""; L.dataset.k=t.k; const n=RED()?10:16; for(let i=0;i<n;i++) flake(L,t,i) }
+function rain(t,n){ if(!t) return; if(!opt().fx){ opt().fx=1; S.m20.t=Date.now(); safe(()=>markDirty()) } ambient(t); const L=layer(); for(let i=0;i<(n||18);i++) flake(L,t,i,{burst:1}) }
 function lunarTxt(L){ return `${L.d}/${L.m}${L.leap?" nhuận":""} âm lịch` }
 function banner(t){ return `<section class="sheet m20-th">${mascot(t)}<div class="m20-tht"><div class="eyebrow">Chủ đề hôm nay · ${H(t.n)} · ${lunarTxt(t.L)}</div>
   <h2><span class="jp">${H(t.jp)}</span> <small class="jp">（${H(t.r)}）</small></h2><p class="small">${H(t.msg)}</p>
@@ -141,18 +147,18 @@ function settings(){ const o=opt(); const keys=Object.keys(TH); const [auto]=pic
     <p class="small muted">Tự động: sổ tự đổi màu, linh vật và bộ từ theo mùa và ngày lễ Việt Nam (hôm nay: ${H(TH[auto].n)}). Bạn cũng có thể chọn tay một chủ đề hoặc tắt hẳn.</p>
     <div class="m20-thgrid"><button type="button" data-m20t="mode" data-k="auto" aria-pressed="${o.mode==="auto"}">✨ Tự động</button><button type="button" data-m20t="mode" data-k="off" aria-pressed="${o.mode==="off"}">⛔ Tắt chủ đề</button>
     ${keys.map(k=>`<button type="button" data-m20t="mode" data-k="${k}" aria-pressed="${o.mode===k}" style="--c:${TH[k].col[0]}">${mascot(Object.assign({k},TH[k]))}<span>${H(TH[k].n)}</span></button>`).join("")}</div>
-    <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" data-m20t="fx" ${o.fx?"checked":""}> Hiệu ứng rơi (hoa, lá, tuyết…) khi mở sổ mỗi ngày</label>
+    <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" data-m20t="fx" ${o.fx?"checked":""}> Hiệu ứng rơi nhẹ ở nền (hoa, lá, tuyết…). Chỉ bay ở lề và khe giữa các thẻ, không che chữ.</label>
     <div class="row" style="margin-top:10px"><button type="button" class="btn small" data-kxclose>Xong</button></div></div>`,"m20-dlg") }
 document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-m20t]"); if(!b) return; const a=b.dataset.m20t;
   if(a==="say"){ safe(()=>V18.say(b.dataset.w)); return }
   if(a==="rain"){ rain(cur(),24); return }
   if(a==="set"){ settings(); return }
-  if(a==="mode"){ opt().mode=b.dataset.k; S.m20.t=Date.now(); safe(()=>markDirty()); refresh(); settings(); rain(cur(),14); return } });
-document.addEventListener("change",e=>{ const b=e.target; if(b&&b.dataset&&b.dataset.m20t==="fx"){ opt().fx=b.checked?1:0; S.m20.t=Date.now(); safe(()=>markDirty()) } });
+  if(a==="mode"){ opt().mode=b.dataset.k; S.m20.t=Date.now(); safe(()=>markDirty()); refresh(); settings(); const t=cur(); if(t&&opt().fx) rain(t,12); return } });
+document.addEventListener("change",e=>{ const b=e.target; if(b&&b.dataset&&b.dataset.m20t==="fx"){ opt().fx=b.checked?1:0; S.m20.t=Date.now(); safe(()=>markDirty()); safe(()=>ambient(cur())) } });
 function refresh(){ const t=cur(); applyCSS(t); safe(()=>{ const old=$("#main .m20-th"); if(old) old.remove() }); safe(()=>inject()) }
 function inject(){ const t=cur(); if(!t) return; if(typeof view==="undefined"||view!=="today") return; const m=$("#main"); if(!m||$(".m20-th",m)) return;
   const tmp=document.createElement("div"); tmp.innerHTML=banner(t); const el=tmp.firstElementChild; const first=m.querySelector(":scope > section, :scope > .sheet"); if(first) first.after(el); else m.prepend(el);
-  const key="sln3-m20-rain"; const stamp=String(safe(()=>TODAY,""))+t.k; if(safe(()=>localStorage.getItem(key),"")!==stamp){ safe(()=>localStorage.setItem(key,stamp)); setTimeout(()=>rain(t),400) } }
+  safe(()=>ambient(t)) }
 const _r=window.render; if(typeof _r==="function") window.render=function(){ const out=_r.apply(this,arguments); safe(inject); return out };
 const _ms=window.mergeState; if(typeof _ms==="function") window.mergeState=function(inc){ const r=_ms.apply(this,arguments); try{ const x=inc&&inc.m20&&inc.m20.th; if(x&&(inc.m20.t||0)>(S.m20&&S.m20.t||0)){ Object.assign(opt(),x) } safe(()=>applyCSS(cur())) }catch(e){} return r };
 safe(()=>applyCSS(cur())); safe(inject);
