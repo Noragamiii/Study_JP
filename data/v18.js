@@ -290,7 +290,7 @@ function stageCfg(r,s){ const R=REG[r]; const L0=R.L[0], L1=R.L[1];
   for(let i=0;i<n;i++) waves.push({sp:R.mons[(s+i)%3],L:L+(i===n-1&&s>=3?1:0),kind:(s===4&&i===n-1)?"elite":"n"});
   return {waves} }
 /* v19: sức quái tăng theo 0.4 × cấp hiển thị (trước là 1.0) để khớp tốc độ lên cấp của nhân vật; boss máu dày hơn nhưng đánh nhẹ hơn */
-function monStats(w){ const Le=1+(w.L-1)*.4; const k=w.kind==="boss"?4.6:w.kind==="elite"?1.7:1; return {max:Math.round((26+10*Le)*k),atk:Math.round((6+3*Le)*(w.kind==="boss"?1.15:w.kind==="elite"?1.1:1))} }
+function monStats(w){ const Le=1+(w.L-1)*.4; const k=w.kind==="boss"?4.6:w.kind==="elite"?1.7:1; const df=(BT&&BT.mode==="arena")?null:safe(()=>window.V20ADV&&V20ADV.diff(),null); return {max:Math.round((26+10*Le)*k*(df?df.hp:1)),atk:Math.round((6+3*Le)*(w.kind==="boss"?1.15:w.kind==="elite"?1.1:1)*(df?df.atk:1))} }
 V.monStats=monStats;
 
 /* ---------- chọn nhân vật ---------- */
@@ -372,7 +372,7 @@ function startArena(){ qReady().then(()=>{ const g=M(); const rk=rankOf(g.ar.pts
   const kinds=src==="n3"?[["mean",3],["word",2],["read",2],["hv",1],["cloze",1]]:[["mean",3],["word",2],["read",2]];
   BT={mode:"arena",back:"g1",bg:"arena",kinds,src,t:12,rk,rival:{n:pick(RIVALS),cls,hp:100,max:100,wt:Math.min(7,rk+1),at:Math.min(7,rk+1),el:A.HERO[cls].el},hero:Object.assign(newHero(),{hp:100,max:100}),combo:0,rcombo:0,best:0,qn:0,ok:0,ng:0,wrong:[],keys:[],kills:[],buff:{},used:{},xp:0,gold:0,live:true,t0:Date.now(),petc:0,lv0:g.lv};
   BT.mon=null; show("battle") }) }
-function spawn(){ const w=BT.waves[BT.wi]; const ms=monStats(w); BT.mon={sp:w.sp,L:w.L,kind:w.kind,el:A.SP[w.sp].el,hp:ms.max,max:ms.max,atk:ms.atk,stun:0,burn:0,rage:0,tint:w.tint||0} }
+function spawn(){ const w=BT.waves[BT.wi]; const ms=monStats(w); BT.mon={sp:w.sp,L:w.L,kind:w.kind,el:A.SP[w.sp].el,hp:ms.max,max:ms.max,atk:ms.atk,stun:0,burn:0,rage:0,tint:w.tint||0}; safe(()=>window.V20ADV&&V20ADV.onSpawn(BT.mon,BT)) }
 
 /* ---------- vẽ màn trận ---------- */
 SCREENS.battle=function(m){ if(!BT){ return show("g1") } const B=BT; const g=M();
@@ -537,11 +537,15 @@ V.anim=ANIM;
 function heroAttack(mult,o){ const B=BT, h=B.hero, mo=B.mon, g=M(); o=o||{};
   const el=o.el||h.el; const em=A.mult(el,mo.el); let crit=Math.random()<h.crit+(o.fast&&g.cls==="archer"?.08:0);
   let d=h.atk*mult*(1+.08*Math.min(B.combo,10))*(o.fast?h.fast:1)*(crit?1.8:1)*em*(B.buff.rage?2:1)*(B.buff.haste?.8:1)*(g.eq.c==="oni"&&h.hp<h.max*.35?1.5:1)*(B.resolve==="panic"?.7:1)*rnd(.92,1.08); d=Math.max(1,Math.round(d)); if(g.eq.c==="oni"&&h.hp<h.max*.35) toastFx("👹 Mặt nạ Oni ×1.5");
+  const cf=!o.fx&&B.mode!=="arena"&&B.combo>0&&B.combo%5===0&&safe(()=>window.V20ADV.combo[g.cls],null); if(cf) d=Math.round(d*1.5);
   const ranged=g.cls==="archer"||g.cls==="mage"; const col=A.EL[el].c; const H=$("#v18hero"), F=$("#v18foe"); const big=crit||mult>=2.5;
   const hit=(noFx)=>{ if(!BT||BT!==B) return; mo.hp-=d; if(!noFx) impact(F,col,{big,arc:!ranged||o.fx==="slam"}); else knock(F,1,big); crit?SFX.crit():SFX.hit();
     dmgNum("foe",`${crit?'<small class="jp">会心!</small>':""}${d}${em>1?'<small>Hiệu quả!</small>':em<1?'<small>Kém hiệu quả</small>':""}`,crit?"crit":em>1?"eff":"");
     if(B.buff.rage){ h.hp-=h.max*.04; if(h.hp<1) h.hp=1 } tickBuffs(); hud(); if(o.after) o.after() };
-  if(o.fx==="ult") ultimate(H,F,col,()=>hit(true));
+  const U=o.fx==="ult"?safe(()=>window.V20ADV.ult[g.cls],null):null;
+  if(U) U(H,F,col,()=>hit(true));
+  else if(o.fx==="ult") ultimate(H,F,col,()=>hit(true));
+  else if(cf) cf(H,F,col,()=>hit(true));
   else if(o.fx==="slam") slam(H,F,col,()=>hit(true));
   else if(o.fx==="bolt"){ shoot(H,F,{kind:"spark",col:"#FFE76A",dur:120},()=>{}); setTimeout(()=>{ bolt(F); const t=bx(F); if(t) boom(t.cx,t.y+t.h*.5,"#FFE76A"); hit(true) },420) }
   else if(o.fx==="fire") shoot(H,F,{kind:"orb",col:"#FF6B3D",big:true,dur:420},()=>{ const t=bx(F); if(t) boom(t.cx,t.y+t.h*.5,"#FF6B3D",true); hit(true) });
@@ -561,11 +565,12 @@ function healHero(n,quiet){ const h=BT.hero; const a=Math.min(h.max-h.hp,Math.ro
 function tickBuffs(){ const b=BT.buff; ["rage","iron","haste","weak","freeze"].forEach(k=>{ if(b[k]>0) b[k]-- }) }
 function monAttack(cb){ const B=BT, mo=B.mon, h=B.hero; const F=$("#v18foe"), H=$("#v18hero"); const col=A.EL[mo.el].c; const boss=mo.kind==="boss";
   const land=()=>{ if(!BT||BT!==B) return; const t=bx(H);
-    if(B.buff.shield){ B.buff.shield--; SFX.block(); shieldFx(H); dmgNum("hero","Chặn!","block"); hud(); return cb&&cb() }
-    const em=A.mult(mo.el,h.el); let d=mo.atk*em*(100/(100+h.def))*(B.buff.iron?.5:1)*(B.buff.weak?.5:1)*(mo.rage?1.3:1)*rnd(.9,1.1); d=Math.max(1,Math.round(d));
+    const sm=B.sigMul||1, sp=B.sigPierce; B.sigMul=1; B.sigPierce=0;
+    if(B.buff.shield&&!sp){ B.buff.shield--; SFX.block(); shieldFx(H); dmgNum("hero","Chặn!","block"); hud(); return cb&&cb() }
+    const em=A.mult(mo.el,h.el); let d=mo.atk*sm*em*(100/(100+h.def))*(B.buff.iron?.5:1)*(B.buff.weak?.5:1)*(mo.rage?1.3:1)*rnd(.9,1.1); d=Math.max(1,Math.round(d));
     h.hp-=d; tickBuffs(); if(t){ claws(t.cx,t.y+t.h*.5,t.w*(boss?1.2:.85)); sparks(t.cx,t.y+t.h*.5,col,boss?14:8,boss?80:55) } knock(H,-1,boss||em>1); shake(); SFX.hurt(); dmgNum("hero",`-${d}${em>1?"<small>Hiệu quả!</small>":""}`,"hurt"); hud();
     if(h.hp<=0) return heroDown(cb); cb&&cb() };
-  const go=()=>{ if(!BT||BT!==B) return; if((mo.sp==="salamander"||mo.sp==="dragon"||mo.sp==="wisp"||mo.sp==="kitsune"||mo.sp==="ninetail")&&Math.random()<.6) shoot(F,H,{kind:"orb",col,big:boss,dur:360},land); else strike(F,H,{dur:boss?760:620},land) };
+  const go=()=>{ if(!BT||BT!==B) return; const SG=safe(()=>window.V20ADV.monSig(mo,B,F,H,col,land),null); if(SG) return; if((mo.sp==="salamander"||mo.sp==="dragon"||mo.sp==="wisp"||mo.sp==="kitsune"||mo.sp==="ninetail")&&Math.random()<.6) shoot(F,H,{kind:"orb",col,big:boss,dur:360},land); else strike(F,H,{dur:boss?760:620},land) };
   if(boss||mo.rage){ roar(F); setTimeout(go,380) } else go() }
 function heroDown(cb){ const B=BT, h=B.hero, g=M();
   if(g.eq.c==="phoenix"&&!B.used.phoenix){ B.used.phoenix=1; h.hp=Math.round(h.max*.5); banner("鳳凰 Phượng hoàng hồi sinh!","gold"); SFX.heal(); hud(); return cb&&cb() }
@@ -597,7 +602,7 @@ ACT.skill=b=>{ const B=BT; if(!B||!B.live||B.lock||B.waiting) return; const k=b.
   if(k==="fireball"){ heroAttack(4*pw,{el:"fire",fx:"fire",after:()=>{ B.mon.burn=3; done() }}); return }
   if(k==="thunder"){ heroAttack(3*pw,{el:"elec",fx:"bolt",after:()=>{ B.mon.stun=1; done() }}); return }
   if(k==="drain"){ const before=B.mon.hp; heroAttack(2*pw,{after:()=>{ drainFx($("#v18foe"),$("#v18hero"),()=>{ healHero((before-Math.max(0,B.mon.hp))*.6); healFx($("#v18hero"),"#FF8FA3") }); done() }}); return }
-  if(k==="ult"){ heroAttack(7*pw,{fx:"ult",after:done}); return } };
+  if(k==="ult"){ heroAttack(7*pw,{fx:"ult",after:()=>{ safe(()=>window.V20ADV.ultAfter(g.cls,B)); done() }}); return } };
 ACT.item=b=>{ const B=BT, g=M(), k=b.dataset.k; if(!B||!B.live||B.waiting&&k==="fifty") return; if(!(g.inv[k]>0)) return; const h=B.hero;
   if(k==="fifty"){ if(!B.q||B.q.kind==="order"||B.lock) return; B.fifty=shuf([0,1,2,3].filter(i=>i!==B.q.ans)).slice(0,2); B.fifty.forEach(i=>{ const o=$$(".v18-opt")[i]; if(o) o.disabled=true }) }
   else if(k==="pot"){ if(h.hp>=h.max) return toast("Máu đang đầy"); healHero(h.max*.4); healFx($("#v18hero")) }
@@ -646,7 +651,7 @@ function endBattle(win){ const B=BT; if(!B||B.ended) return; B.ended=true; stopB
   if(B.dark&&win){ gold*=1.5; B.xp=Math.round(B.xp*1.5); msg.push("🌑 Tắt đuốc: xu và kinh nghiệm ×1.5") }
   if(g.eq.c==="neko") gold*=1.3; gold=Math.round(gold);
   const up=gainXP(B.xp); if(B.pet){ const p=g.tm.find(x=>x.id===B.pet.id); if(p){ p.xp=(p.xp||0)+B.xp; while(p.xp>=xpNeed(p.lv)&&p.lv<g.lv+3){ p.xp-=xpNeed(p.lv); p.lv++ } } }
-  const got=gold>0?earnX(gold,"game"):0; dirty(); win?SFX.win():SFX.lose(); if(up) setTimeout(SFX.lvl,600);
+  const got=gold>0?earnX(Math.round(gold*(B.mode==="arena"?1:safe(()=>window.V20ADV.diff().rw,1))),"game"):0; dirty(); win?SFX.win():SFX.lose(); if(up) setTimeout(SFX.lvl,600);
   const wr=B.wrong.slice(0,12);
   const m=$("#v18main"); const card=$("#v18card"); if(!card) return;
   card.innerHTML=`<div class="v18-end ${win?"win":"lose"}"><div class="v18-endh jp">${win?"勝利":"敗北"}</div><h3>${B.mode==="tower"?(win?`Rút lui an toàn · qua ${B.floor-1} tầng`:`Gục ở tầng ${B.floor} · giữ ½ xu`):win?"Chiến thắng!":"Thua rồi — thử lại nhé"}</h3>
